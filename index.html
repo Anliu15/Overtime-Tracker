@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>加班调休记录</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: linear-gradient(135deg, #e0f2fe 0%, #ddd6fe 100%); min-height: 100vh; padding-bottom: 80px; }
+        .container { max-width: 480px; margin: 0 auto; padding: 16px; }
+        .card { background: white; border-radius: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); padding: 24px; margin-bottom: 16px; }
+        .header { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; }
+        .header h1 { font-size: 24px; font-weight: bold; color: #1f2937; }
+        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .stat-card { padding: 12px; border-radius: 12px; text-align: center; }
+        .stat-card.green { background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%); }
+        .stat-card.orange { background: linear-gradient(135deg, #fed7aa 0%, #fdba74 100%); }
+        .stat-card.blue { background: linear-gradient(135deg, #ddd6fe 0%, #c4b5fd 100%); }
+        .stat-label { font-size: 11px; color: #374151; margin-bottom: 4px; }
+        .stat-value { font-size: 24px; font-weight: bold; color: #111827; }
+        .stat-unit { font-size: 11px; color: #6b7280; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+        .tab-btn { flex: 1; padding: 12px; border: none; border-radius: 12px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s; background: white; color: #6b7280; }
+        .tab-btn.active { background: #4f46e5; color: white; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3); }
+        .form-group { margin-bottom: 16px; }
+        .form-label { display: block; font-size: 14px; font-weight: 500; color: #374151; margin-bottom: 8px; }
+        .form-input { width: 100%; padding: 12px 16px; border: 1px solid #d1d5db; border-radius: 12px; font-size: 16px; outline: none; }
+        .form-input:focus { border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+        .type-buttons { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+        .type-btn { padding: 12px; border: none; border-radius: 12px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s; background: #f3f4f6; color: #6b7280; }
+        .type-btn.active.overtime { background: #10b981; color: white; }
+        .type-btn.active.timeoff { background: #f97316; color: white; }
+        .submit-btn { width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 16px; font-weight: 500; cursor: pointer; background: #4f46e5; color: white; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3); }
+        .submit-btn:active { background: #4338ca; }
+        .record-item { background: white; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: flex-start; }
+        .record-content { flex: 1; }
+        .record-badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; margin-bottom: 8px; }
+        .record-badge.overtime { background: #d1fae5; color: #065f46; }
+        .record-badge.timeoff { background: #fed7aa; color: #9a3412; }
+        .record-hours { font-size: 18px; font-weight: bold; color: #111827; margin-left: 8px; }
+        .record-date { font-size: 13px; color: #6b7280; margin: 4px 0; }
+        .record-note { font-size: 13px; color: #9ca3af; margin-top: 8px; }
+        .delete-btn { padding: 8px; border: none; background: none; color: #ef4444; cursor: pointer; font-size: 20px; }
+        .empty-state { text-align: center; padding: 40px 20px; color: #9ca3af; }
+        .empty-icon { font-size: 48px; margin-bottom: 12px; }
+        textarea.form-input { resize: none; font-family: inherit; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="header">
+                <span style="font-size: 24px;">⏰</span>
+                <h1>加班调休记录</h1>
+            </div>
+            <div class="stats">
+                <div class="stat-card green">
+                    <div class="stat-label">累计加班</div>
+                    <div class="stat-value" id="total-overtime">0.0</div>
+                    <div class="stat-unit">小时</div>
+                </div>
+                <div class="stat-card orange">
+                    <div class="stat-label">已用调休</div>
+                    <div class="stat-value" id="total-timeoff">0.0</div>
+                    <div class="stat-unit">小时</div>
+                </div>
+                <div class="stat-card blue">
+                    <div class="stat-label">剩余调休</div>
+                    <div class="stat-value" id="balance">0.0</div>
+                    <div class="stat-unit">小时</div>
+                </div>
+            </div>
+        </div>
+        <div class="tabs">
+            <button class="tab-btn active" id="tab-add" onclick="switchTab('add')">➕ 添加记录</button>
+            <button class="tab-btn" id="tab-history" onclick="switchTab('history')">📅 历史记录</button>
+        </div>
+        <div id="tab-content-add" class="card">
+            <div class="form-group">
+                <label class="form-label">日期</label>
+                <input type="date" class="form-input" id="input-date">
+            </div>
+            <div class="form-group">
+                <label class="form-label">类型</label>
+                <div class="type-buttons">
+                    <button class="type-btn active overtime" id="btn-overtime" onclick="selectType('overtime')">📈 加班</button>
+                    <button class="type-btn timeoff" id="btn-timeoff" onclick="selectType('timeoff')">📉 调休</button>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">时长（小时）</label>
+                <input type="number" step="0.5" class="form-input" id="input-hours" placeholder="例如: 2 或 2.5">
+            </div>
+            <div class="form-group">
+                <label class="form-label">备注（可选）</label>
+                <textarea class="form-input" id="input-note" rows="3" placeholder="例如：项目上线加班"></textarea>
+            </div>
+            <button class="submit-btn" onclick="saveRecord()">保存记录</button>
+        </div>
+        <div id="tab-content-history" style="display: none;"></div>
+    </div>
+    <script>
+        let state = { records: [], currentType: 'overtime' };
+        function init() {
+            document.getElementById('input-date').value = new Date().toISOString().split('T')[0];
+            loadRecords();
+        }
+        function loadRecords() {
+            const saved = localStorage.getItem('overtime-records');
+            if (saved) state.records = JSON.parse(saved);
+            updateUI();
+        }
+        function saveToStorage() {
+            localStorage.setItem('overtime-records', JSON.stringify(state.records));
+        }
+        function switchTab(tab) {
+            document.getElementById('tab-add').classList.toggle('active', tab === 'add');
+            document.getElementById('tab-history').classList.toggle('active', tab === 'history');
+            document.getElementById('tab-content-add').style.display = tab === 'add' ? 'block' : 'none';
+            document.getElementById('tab-content-history').style.display = tab === 'history' ? 'block' : 'none';
+            if (tab === 'history') renderHistory();
+        }
+        function selectType(type) {
+            state.currentType = type;
+            document.getElementById('btn-overtime').classList.toggle('active', type === 'overtime');
+            document.getElementById('btn-timeoff').classList.toggle('active', type === 'timeoff');
+        }
+        function saveRecord() {
+            const date = document.getElementById('input-date').value;
+            const hours = parseFloat(document.getElementById('input-hours').value);
+            const note = document.getElementById('input-note').value;
+            if (!date) { alert('请选择日期'); return; }
+            if (!hours || hours <= 0) { alert('请输入有效的小时数'); return; }
+            const record = { id: Date.now(), date, hours, type: state.currentType, note, createdAt: new Date().toISOString() };
+            state.records.unshift(record);
+            saveToStorage();
+            updateUI();
+            document.getElementById('input-hours').value = '';
+            document.getElementById('input-note').value = '';
+            document.getElementById('input-date').value = new Date().toISOString().split('T')[0];
+            alert('记录添加成功！');
+        }
+        function deleteRecord(id) {
+            if (confirm('确定要删除这条记录吗？')) {
+                state.records = state.records.filter(r => r.id !== id);
+                saveToStorage();
+                updateUI();
+                renderHistory();
+            }
+        }
+        function updateUI() {
+            const totalOvertime = state.records.filter(r => r.type === 'overtime').reduce((sum, r) => sum + r.hours, 0);
+            const totalTimeOff = state.records.filter(r => r.type === 'timeoff').reduce((sum, r) => sum + r.hours, 0);
+            const balance = totalOvertime - totalTimeOff;
+            document.getElementById('total-overtime').textContent = totalOvertime.toFixed(1);
+            document.getElementById('total-timeoff').textContent = totalTimeOff.toFixed(1);
+            document.getElementById('balance').textContent = balance.toFixed(1);
+        }
+        function renderHistory() {
+            const container = document.getElementById('tab-content-history');
+            if (state.records.length === 0) {
+                container.innerHTML = '<div class="card"><div class="empty-state"><div class="empty-icon">📋</div><p>还没有记录</p><p style="font-size: 12px; margin-top: 4px;">点击"添加记录"开始记录吧</p></div></div>';
+                return;
+            }
+            container.innerHTML = state.records.map(record => `
+                <div class="record-item">
+                    <div class="record-content">
+                        <div><span class="record-badge ${record.type}">${record.type === 'overtime' ? '📈 加班' : '📉 调休'}</span><span class="record-hours">${record.hours} 小时</span></div>
+                        <div class="record-date">📅 ${record.date}</div>
+                        ${record.note ? `<div class="record-note">💭 ${record.note}</div>` : ''}
+                    </div>
+                    <button class="delete-btn" onclick="deleteRecord(${record.id})">🗑️</button>
+                </div>
+            `).join('');
+        }
+        init();
+    </script>
+</body>
+</html>
